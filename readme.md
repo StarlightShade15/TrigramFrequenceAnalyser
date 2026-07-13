@@ -1,5 +1,10 @@
 # Byte-Level Tokenizer (Trigram Frequency Analyzer)
 
+## Hello !
+## Before getting mad at me, yes the readme is made with ai because
+## quite frankly, i cant explain things even if my life depended on it.
+## Note that only the readme.md is made with ai, the code itself is made by myself without ai
+
 A fast, optimized byte‑level tokenizer that scans text datasets, cleans them, and counts **all 3‑byte sequences (trigrams)** to identify the most frequent byte patterns.  
 Designed for experimentation with custom tokenization, dictionary‑based compression, or subword discovery – without the complexity of BPE.
 
