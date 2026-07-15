@@ -1,143 +1,118 @@
-# Byte-Level Tokenizer (Trigram Frequency Analyzer)
+# ByteGramTokenizer
 
-## Hello !
-## Before getting mad at me, yes the readme is made with ai because
-## quite frankly, i cant explain things even if my life depended on it.
-## Note that only the readme.md is made with ai, the code itself is made by myself without ai
-
-A fast, optimized byte‑level tokenizer that scans text datasets, cleans them, and counts **all 3‑byte sequences (trigrams)** to identify the most frequent byte patterns.  
-Designed for experimentation with custom tokenization, dictionary‑based compression, or subword discovery – without the complexity of BPE.
+**A fast, byte‑level tokenizer built from scratch in pure Python.**  
+*( This README was written by AI - but the code is all mine. This project is the first project in months that i did without ai giving me code😅)*
 
 ---
 
-## 🚀 Features
+## What it does
 
-- **Efficient single‑pass counting** – O(n) time using a Python dictionary.
-- **Fast cleaning** – in‑place byte‑level case folding and removal of unwanted tokens (`<unk>`, `@-@`, en‑dash).
-- **Filters singletons** – only keeps trigrams that appear at least twice, reducing noise.
-- **Top‑N extraction** – uses `heapq.nlargest` to quickly get the most frequent trigrams.
-- **Performance‑aware** – runs on a ~10 MB dataset in under 5 seconds – even on low‑power hardware.
+Scans any text (as bytes), counts **all overlapping n‑grams** (lengths 2-6), and returns the most frequent ones. Use it to:
 
----
-
-## 🖥️ Performance (example run)
-
-**Tested on:** Intel(R) Celeron(R) N4500 @ 1.10GHz (2 cores, 2 threads) – a low‑power, entry‑level CPU.
-
-| Step                | Time     |
-|---------------------|----------|
-| Dataset cleaning    | 1.30 s   |
-| Trigram counting    | 4.04 s   |
-| **Total**           | **5.34 s** |
-
-- Input size: **10.8 MB** (10827302 bytes)
-- Cleaned size: **10.5 MB** (10491657 bytes)
-- Removed: 335645 bytes (mostly unwanted tokens)
-
-Despite the modest hardware, the tool processes ~2 MB of text per second – thanks to the single‑pass dictionary approach and in‑place byte manipulation.
+- Build a custom token vocabulary (without BPE complexity)
+- Find the most common byte patterns in your data
+- Experiment with lossless compression via token substitution
 
 ---
 
-## 🔧 How it works
+## Features
 
-1. **Load** – reads the dataset (default: `./train.csv`) as raw bytes.
-2. **Clean** – removes `<unk>`, `@-@`, and en‑dash (`\xe2\x80\x93`), then lowercases all ASCII letters.
-3. **Count** – slides a window of length 3 over the cleaned bytes, increments a dictionary counter.
-4. **Filter** – removes all trigrams with a count of 1.
-5. **Report** – prints the top 20 most frequent trigrams.
+- **One‑pass counting** - efficient dictionary lookups
+- **Cleaning** - remove `<unk>`, `@-@`, en‑dash, and lowercase ASCII in‑place
+- **Configurable n‑gram lengths** (2‑6) - just change `min_length` / `max_length`
+- **Top‑N selection** - `heapq.nlargest` for speed
+- **Lossless encode/decode** - round‑trip guaranteed
+- **Save/load vocabulary** with `pickle` - train once, reuse forever
 
 ---
 
-## 📦 Usage
+## Quick Start
 
 ```bash
+# Run on your dataset (train.csv in same folder)
 python tokenizer.py
+
+# Read only 2²² bytes (4 MB) - useful for testing
+python tokenizer.py 22
 ```
 
-The script expects a file named `train.csv` in the same directory (or modify the path in `load_dataset()`).  
-You can also change the `limit` parameter to read only a portion of the file.
+In your own code:
 
----
+```python
+import tokenizer
 
-## 📊 Example Output
+data = open("my_data.txt", "rb").read()
+vocab = tokenizer.train_vocabulary(data, vocab_size=1024)
+tokenizer.save_vocabulary(vocab, "my_vocab.bin")
 
-After running, you'll see something like this:
-
-```
-Succefully loaded the dataset.
-Dataset: ... | Dataset Len: 10827302 bytes
-
-Cleaned Dataset of 335645 Bytes. Dataset cleaning took: 1.30067 Seconds.
-Dataset: ... | Dataset Len: 10491657 bytes
-
-Word count took: 4.04016 Seconds
-The 20 biggest word count are:
-1. b' th' : 176823
-2. b'the' : 157280
-3. b'he ' : 142517
-4. b' , ' : 99913
-5. b'ed ' : 83892
-6. b' . ' : 73388
-7. b' in' : 66108
-8. b'nd ' : 65713
-9. b' an' : 63573
-10. b'and' : 62040
-11. b' of' : 60544
-12. b'of ' : 57149
-13. b'er ' : 53831
-14. b'in ' : 53562
-15. b'on ' : 53374
-16. b'ng ' : 51250
-17. b'ing' : 50340
-18. b' to' : 47735
-19. b'to ' : 42545
-20. b'as ' : 42115
+encoded = tokenizer.encode(data, vocab)
+decoded = tokenizer.decode(encoded, vocab)
+assert decoded == data   # Lossless!
 ```
 
 ---
 
-## 🧠 Why this approach?
+## Performance Example
 
-This tool is a first step toward building a **custom byte‑level tokenizer** that replaces frequent byte sequences with single tokens (e.g., `\x00`, `\x01`, …).  
-It gives you a clear picture of which patterns are most common, so you can decide which ones to compress.
+**Hardware:** Intel Celeron N4500 @ 1.10 GHz (entry‑level)  
+**Dataset:** 10.8 MB raw text → 10.5 MB cleaned
 
-Unlike BPE, this method:
+| Step | Time |
+|------|------|
+| Cleaning | ~1 s |
+| Counting (5 lengths) | ~22 s |
+| **Total** | **~23 s** |
 
-- Works with **fixed‑length** n‑grams (here trigrams).
-- Is **simpler** and faster for initial analysis.
-- Can be easily extended to other lengths (2, 4, 5, …) by changing the `length` parameter.
+- Vocabulary: 1024 tokens  
+- Compression (tokens vs bytes): ~2.57×  
+- Actual storage ratio (2‑byte tokens): ~1.29×
+
+*Pure Python - good for experimentation, not for huge production datasets.*
 
 ---
 
-## 📁 Project Structure
+## How it works (simple version)
+
+1. **Clean** - remove garbage, lowercase letters (in‑place bytearray)
+2. **Count** - slide a window of lengths 2‑6, count every n‑gram in a dictionary
+3. **Score** - rank each n‑gram by `count × log(length)` - longer & frequent wins
+4. **Select** - keep the top N (default 1024) as your vocabulary
+5. **Encode** - scan left to right, take the longest matching token; otherwise emit raw byte
+6. **Decode** - replace token IDs with their byte sequences; raw bytes (0‑255) pass through
+
+---
+
+## Project Structure
 
 ```
 .
-├── tokenizer.py          # Main script
-├── train.csv             # Input dataset (not included)
-├── README.md             # This file
-└── LICENSE               # (optional)
+├── tokenizer.py        # The main script
+├── train.csv           # Your dataset (not included)
+├── vocab.bin           # Generated vocabulary (pickle)
+└── README.md           # This file (AI‑generated, but code is real)
 ```
 
 ---
 
-## 🔮 Next Steps (conceptual)
+## Why not just use BPE?
 
-After identifying the most frequent trigrams, you can:
-
-- Build a **vocabulary** of the top N trigrams.
-- Assign a **unique token ID** to each (e.g., 0, 1, 2, …).
-- Write an **encoder** that scans the input and replaces those trigrams with tokens.
-- Measure compression and possibly add **variable‑length** tokens.
+- BPE is iterative and slower to train
+- This is **one‑pass** - faster for exploring patterns
+- You control the n‑gram lengths directly
+- Great for learning how tokenization works under the hood
 
 ---
 
-## 📝 License
+## License
 
-MIT – feel free to use and modify.
+MIT - free to use, modify, and share.
 
 ---
 
-## 🙌 Contributions
+## Contributions welcome!
 
-Issues and pull requests are welcome – especially if you add support for variable‑length n‑grams or a full tokenizer/encoder.
+If you make it faster, add multiprocessing, or fix a bug - send a pull request.
+
+---
+
+*Made with ❤️ and a LOT of caffeine. ( at least 3 cups of coffee )*
